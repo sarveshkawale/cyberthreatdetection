@@ -1,0 +1,369 @@
+<!-- <!DOCTYPE html>
+<html>
+<head>
+  <title>Cyber Threat Dashboard</title>
+  <link rel = "stylesheet"
+    href="{{ url_for('static',
+    filename='style.css')}}">
+</head>
+<body>
+ <h1>Cyber Threat Detection Dashboard</h1>
+
+<div id="status">Loading...</div>
+
+<p>Threat Probability: <span id="probability">--</span></p>
+<p>Risk Level: <span id="risk">--</span></p>
+<p>Recommendation: <span id="solution">--</span></p>
+
+<canvas id="chart" width="700" height="400"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const ctx = document.getElementById('chart').getContext('2d');
+
+// Line chart setup with background color based on risk
+const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [], // timestamps
+        datasets: [{
+            label: 'Threat Probability (%)',
+            data: [],
+            borderColor: 'rgba(255, 99, 132, 1)',
+            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+            fill: true,
+            tension: 0.3, // smooth line
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: {
+                min: 0,
+                max: 100
+            }
+        },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        const idx = context.dataIndex;
+                        const risk = context.dataset.riskLevels ? context.dataset.riskLevels[idx] : "Unknown";
+                        return `Probability: ${context.parsed.y}% | Risk: ${risk}`;
+                    }
+                }
+            }
+        }
+    }
+});
+
+async function loadAnalysis() {
+    try {
+        const res = await fetch("/analyze");
+        const data = await res.json();
+
+        // Update dashboard text
+        document.getElementById("status").innerText = "Analysis Complete";
+        document.getElementById("probability").innerText = (data.probability * 100).toFixed(2) + "%";
+        document.getElementById("risk").innerText = data.risk;
+        document.getElementById("solution").innerText = data.solution;
+
+        // Update chart
+        const now = new Date().toLocaleTimeString();
+        chart.data.labels.push(now);
+        chart.data.datasets[0].data.push((data.probability * 100).toFixed(2));
+
+        // Save risk level in dataset for tooltip
+        if(!chart.data.datasets[0].riskLevels) chart.data.datasets[0].riskLevels = [];
+        chart.data.datasets[0].riskLevels.push(data.risk);
+
+        // Limit to last 20 points
+        if(chart.data.labels.length > 20) {
+            chart.data.labels.shift();
+            chart.data.datasets[0].data.shift();
+            chart.data.datasets[0].riskLevels.shift();
+        }
+
+        // Update line color based on last risk
+        const lastRisk = data.risk;
+        switch(lastRisk) {
+            case "Low":
+                chart.data.datasets[0].borderColor = 'green';
+                chart.data.datasets[0].backgroundColor = 'rgba(0, 255, 0, 0.2)';
+                break;
+            case "Medium":
+                chart.data.datasets[0].borderColor = 'orange';
+                chart.data.datasets[0].backgroundColor = 'rgba(255, 165, 0, 0.2)';
+                break;
+            case "High":
+                chart.data.datasets[0].borderColor = 'red';
+                chart.data.datasets[0].backgroundColor = 'rgba(255, 0, 0, 0.2)';
+                break;
+            default:
+                chart.data.datasets[0].borderColor = 'blue';
+                chart.data.datasets[0].backgroundColor = 'rgba(0, 0, 255, 0.2)';
+        }
+
+        chart.update();
+    } catch (err) {
+        console.error(err);
+        document.getElementById("status").innerText = "Error loading data";
+    }
+}
+
+// Initial load
+loadAnalysis();
+
+// Refresh every 5 seconds
+setInterval(loadAnalysis, 5000);
+</script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyber Threat Detection Dashboard</title>
+
+<link rel = "stylesheet"
+    href="{{ url_for('static',
+    filename='style.css')}}">
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    /* ===== Global Styles ===== */
+    body {
+        margin: 0;
+        font-family: 'Roboto', sans-serif;
+        background-color: #f2f4f7;
+        color: #333;
+    }
+
+    h1 {
+        text-align: center;
+        margin-top: 20px;
+        font-weight: 700;
+        color: #222;
+    }
+
+    /* ===== Dashboard Container ===== */
+    .dashboard {
+        max-width: 1000px;
+        margin: 20px auto;
+        padding: 10px;
+    }
+
+    /* ===== Info Cards ===== */
+    .cards {
+        display: flex;
+        justify-content: space-around;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+    }
+
+    .card {
+        background: #fff;
+        flex: 1 1 200px;
+        margin: 10px;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+        transition: transform 0.2s ease;
+    }
+
+    .card:hover {
+        transform: translateY(-5px);
+    }
+
+    .card h2 {
+        margin: 0 0 10px;
+        font-size: 1.2rem;
+        color: #555;
+    }
+
+    .card p {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    /* ===== Chart Container ===== */
+    .chart-container {
+        position: relative;
+        background: #fff;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+    }
+
+    /* Flash effect container */
+    .flash-high-risk {
+        animation: flashRed 1s infinite;
+    }
+
+    @keyframes flashRed {
+        0%, 100% { background-color: rgba(255, 0, 0, 0.15); }
+        50% { background-color: rgba(255, 0, 0, 0.3); }
+    }
+
+    /* Footer */
+    footer {
+        text-align: center;
+        margin: 40px 0 20px;
+        font-size: 0.9rem;
+        color: #888;
+    }
+</style>
+</head>
+<body>
+
+<h1>Cyber Threat Detection Dashboard</h1>
+
+<div class="dashboard">
+
+    <!-- ===== Info Cards ===== -->
+    <div class="cards">
+        <div class="card">
+            <h2>Status</h2>
+            <p id="status">Loading...</p>
+        </div>
+        <div class="card">
+            <h2>Threat Probability</h2>
+            <p id="probability">--</p>
+        </div>
+        <div class="card">
+            <h2>Risk Level</h2>
+            <p id="risk">--</p>
+        </div>
+        <div class="card">
+            <h2>Recommendation</h2>
+            <p id="solution">--</p>
+        </div>
+    </div>
+
+    <!-- ===== Chart ===== -->
+    <div class="chart-container" id="chart-container">
+        <canvas id="chart" height="400"></canvas>
+    </div>
+
+</div>
+
+<footer>© 2026 Cyber Threat Detection Dashboard</footer>
+
+<script>
+const ctx = document.getElementById('chart').getContext('2d');
+const chartContainer = document.getElementById('chart-container');
+
+// Gradient function
+function createGradient(ctx, risk) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+    switch(risk) {
+        case "Low":
+            gradient.addColorStop(0, 'rgba(0, 255, 0, 0.4)');
+            gradient.addColorStop(1, 'rgba(0, 255, 0, 0.1)');
+            break;
+        case "Medium":
+            gradient.addColorStop(0, 'rgba(255, 165, 0, 0.4)');
+            gradient.addColorStop(1, 'rgba(255, 165, 0, 0.1)');
+            break;
+        case "High":
+            gradient.addColorStop(0, 'rgba(255, 0, 0, 0.4)');
+            gradient.addColorStop(1, 'rgba(255, 0, 0, 0.1)');
+            break;
+        default:
+            gradient.addColorStop(0, 'rgba(0, 0, 255, 0.4)');
+            gradient.addColorStop(1, 'rgba(0, 0, 255, 0.1)');
+    }
+    return gradient;
+}
+
+// Chart setup
+const chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{
+        label: 'Threat Probability (%)',
+        data: [],
+        borderColor: 'green',
+        backgroundColor: createGradient(ctx, "Low"),
+        fill: true,
+        tension: 0.3
+    }]},
+    options: {
+        responsive: true,
+        scales: { y: { min:0, max:100 } },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        const idx = context.dataIndex;
+                        const risk = context.dataset.riskLevels ? context.dataset.riskLevels[idx] : "Unknown";
+                        return `Probability: ${context.parsed.y}% | Risk: ${risk}`;
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Fetch live data
+async function loadAnalysis() {
+    try {
+        const res = await fetch("/analyze");
+        const data = await res.json();
+
+        // Update cards
+        document.getElementById("status").innerText = "Analysis Complete";
+        document.getElementById("probability").innerText = (data.probability*100).toFixed(2) + "%";
+        document.getElementById("risk").innerText = data.risk;
+        document.getElementById("solution").innerText = data.solution;
+
+        // Update chart
+        const now = new Date().toLocaleTimeString();
+        chart.data.labels.push(now);
+        chart.data.datasets[0].data.push((data.probability*100).toFixed(2));
+
+        if(!chart.data.datasets[0].riskLevels) chart.data.datasets[0].riskLevels = [];
+        chart.data.datasets[0].riskLevels.push(data.risk);
+
+        if(chart.data.labels.length>20){
+            chart.data.labels.shift();
+            chart.data.datasets[0].data.shift();
+            chart.data.datasets[0].riskLevels.shift();
+        }
+
+        // Update line color
+        switch(data.risk){
+            case "Low": chart.data.datasets[0].borderColor='green'; break;
+            case "Medium": chart.data.datasets[0].borderColor='orange'; break;
+            case "High": chart.data.datasets[0].borderColor='red'; break;
+            default: chart.data.datasets[0].borderColor='blue';
+        }
+
+        // Update gradient background
+        chart.data.datasets[0].backgroundColor = createGradient(ctx, data.risk);
+
+        // Flashing alert for high risk
+        if(data.risk==="High") chartContainer.classList.add("flash-high-risk");
+        else chartContainer.classList.remove("flash-high-risk");
+
+        chart.update();
+    } catch(err) {
+        console.error(err);
+        document.getElementById("status").innerText = "Error loading data";
+    }
+}
+
+// Initial load
+loadAnalysis();
+setInterval(loadAnalysis,5000);
+</script>
+
+</body>
+</html>
